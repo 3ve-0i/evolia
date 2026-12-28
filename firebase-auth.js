@@ -1,3 +1,4 @@
+
 (function () {
     "use strict";
 
@@ -11,7 +12,9 @@
         measurementId: "G-RFD03QL93X"
     };
 
-    firebase.initializeApp(firebaseConfig);
+    if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+    }
 
     const auth = firebase.auth();
     const db = firebase.firestore();
@@ -30,48 +33,48 @@
     let syncTimer = null;
     let applyingCloudState = false;
 
+    function getPanel() {
+        return document.getElementById("evoliaAuthPanel");
+    }
+
     function addStyles() {
         const style = document.createElement("style");
+
         style.textContent = `
-            .evolia-auth-panel {
-                margin-top: 18px;
-                padding: 12px;
-                border: 1px solid #493568;
-                border-radius: 10px;
-                background: rgba(18, 16, 24, 0.42);
-            }
             .evolia-auth-user {
                 display: flex;
                 align-items: center;
-                gap: 9px;
-                margin-bottom: 10px;
+                gap: 12px;
+                margin-bottom: 14px;
                 min-width: 0;
             }
+
             .evolia-auth-avatar {
-                width: 34px;
-                height: 34px;
+                width: 44px;
+                height: 44px;
+                flex: 0 0 44px;
                 border-radius: 50%;
                 object-fit: cover;
                 background: #493568;
             }
+
             .evolia-auth-name {
                 color: #E7DDF5;
-                font-size: 13px;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+                font-weight: bold;
             }
-            .evolia-auth-email {
+
+            .evolia-auth-email,
+            .evolia-auth-status {
                 color: #BDB4C9;
-                font-size: 11px;
-                margin-top: 2px;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+                font-size: 13px;
+                margin-top: 5px;
+                overflow-wrap: anywhere;
             }
+
             .evolia-auth-button {
                 width: 100%;
-                min-height: 40px;
+                min-height: 44px;
+                padding: 10px 16px;
                 border: 1px solid #493568;
                 border-radius: 8px;
                 background: #493568;
@@ -79,157 +82,176 @@
                 cursor: pointer;
                 font-weight: bold;
             }
+
             .evolia-auth-button:hover {
                 background: #9670CC;
             }
-            .evolia-auth-status {
-                color: #BDB4C9;
-                font-size: 11px;
-                margin: 8px 0 0;
-                text-align: center;
+
+            .evolia-auth-success {
+                color: #9BD6B0;
+                font-size: 13px;
+                margin: 10px 0;
             }
+
             .evolia-auth-error {
                 color: #D88A9A;
-                font-size: 11px;
+                font-size: 13px;
                 line-height: 1.5;
-                margin: 8px 0 0;
-                text-align: center;
+                margin: 10px 0 0;
             }
         `;
+
         document.head.appendChild(style);
     }
 
-    function createAuthPanel() {
-        return document.getElementById("evoliaAuthPanel");
+    function escapeHtml(value) {
+        const element = document.createElement("div");
+        element.textContent = value || "";
+        return element.innerHTML;
     }
 
-    function setAuthPanelSignedOut() {
-        const panel = createAuthPanel();
+    function setSignedOut() {
+        const panel = getPanel();
         if (!panel) return;
 
         panel.innerHTML = `
             <button type="button" class="evolia-auth-button" id="googleSignIn">
                 Continue with Google
             </button>
-            <p class="evolia-auth-status">Sign in to sync across devices</p>
+            <p class="evolia-auth-status">
+                Sign in to sync your tasks and goals across devices.
+            </p>
         `;
 
-        document.getElementById("googleSignIn").addEventListener("click", signInWithGoogle);
+        document.getElementById("googleSignIn")
+            .addEventListener("click", signInWithGoogle);
     }
 
-    function setAuthPanelSignedIn(user) {
-        const panel = createAuthPanel();
+    function setSignedIn(user) {
+        const panel = getPanel();
         if (!panel) return;
 
-        const displayName = user.displayName || "Evolia Account";
-        const email = user.email || "";
-        const photo = user.photoURL
-            ? `<img class="evolia-auth-avatar" src="${escapeHtml(user.photoURL)}" alt="">`
-            : `<span class="evolia-auth-avatar" aria-hidden="true"></span>`;
+        const name = escapeHtml(user.displayName || "Evolia Account");
+        const email = escapeHtml(user.email || "");
+
+        let avatar;
+
+        if (user.photoURL) {
+            avatar = `
+                <img
+                    class="evolia-auth-avatar"
+                    src="${escapeHtml(user.photoURL)}"
+                    alt="Profile picture"
+                >
+            `;
+        } else {
+            avatar = `
+                <div class="evolia-auth-avatar"></div>
+            `;
+        }
 
         panel.innerHTML = `
             <div class="evolia-auth-user">
-                ${photo}
+                ${avatar}
                 <div style="min-width:0">
-                    <div class="evolia-auth-name">${escapeHtml(displayName)}</div>
-                    <div class="evolia-auth-email">${escapeHtml(email)}</div>
+                    <div class="evolia-auth-name">${name}</div>
+                    <div class="evolia-auth-email">${email}</div>
                 </div>
             </div>
-            <button type="button" class="evolia-auth-button" id="googleSignOut">
+
+            <p class="evolia-auth-success">
+                ✓ Signed in successfully!
+            </p>
+
+            <button
+                type="button"
+                class="evolia-auth-button"
+                id="googleSignOut"
+            >
                 Sign Out
             </button>
         `;
 
-        document.getElementById("googleSignOut").addEventListener("click", function () {
-            auth.signOut();
-        });
-    }
-
-    function escapeHtml(value) {
-        const element = document.createElement("div");
-        element.textContent = value;
-        return element.innerHTML;
+        document.getElementById("googleSignOut")
+            .addEventListener("click", function () {
+                auth.signOut().catch(showError);
+            });
     }
 
     async function signInWithGoogle() {
         const provider = new firebase.auth.GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: "select_account" });
+
+        provider.setCustomParameters({
+            prompt: "select_account"
+        });
 
         try {
             await auth.signInWithRedirect(provider);
         } catch (error) {
-            showAuthError(error);
+            showError(error);
         }
     }
 
-    function showAuthError(error) {
-        const panel = createAuthPanel();
+    function showError(error) {
+        console.error("Firebase Authentication Error:", error);
+
+        const panel = getPanel();
         if (!panel) return;
 
-        const message = getAuthErrorMessage(error);
-        const existing = panel.querySelector(".evolia-auth-error");
-        if (existing) existing.remove();
+        let message = "Sign in failed. Please try again.";
+
+        if (error && error.code === "auth/unauthorized-domain") {
+            message = "This website domain is not authorized in Firebase.";
+        } else if (error && error.code === "auth/operation-not-allowed") {
+            message = "Google sign-in is not enabled in Firebase.";
+        } else if (error && error.code === "auth/network-request-failed") {
+            message = "Check your internet connection and try again.";
+        }
 
         const errorElement = document.createElement("p");
         errorElement.className = "evolia-auth-error";
         errorElement.textContent = message;
-        panel.appendChild(errorElement);
-        console.error("Google sign-in failed:", error);
-    }
 
-    function getAuthErrorMessage(error) {
-        switch (error && error.code) {
-            case "auth/unauthorized-domain":
-                return "This website domain is not authorized in Firebase. Add " +
-                    window.location.hostname +
-                    " under Authentication > Settings > Authorized domains.";
-            case "auth/operation-not-allowed":
-                return "Google sign-in is not enabled in Firebase Authentication.";
-            case "auth/network-request-failed":
-                return "A network error occurred. Check your internet connection.";
-            case "auth/popup-blocked":
-            case "auth/popup-closed-by-user":
-                return "The sign-in window was blocked or closed.";
-            case "auth/invalid-api-key":
-                return "Firebase API key is invalid or missing.";
-            case "auth/invalid-credential":
-                return "Google OAuth credentials are invalid or not configured.";
-            case "auth/configuration-not-found":
-                return "Authentication configuration was not found in the Firebase project.";
-            case "auth/redirect-cancelled-by-user":
-                return "Google sign-in was cancelled.";
-            case "auth/redirect-operation-pending":
-                return "A sign-in operation is already in progress. Reload and try again.";
-            default:
-                return "Google sign-in failed (" +
-                    (error && error.code ? error.code : "unknown-error") +
-                    "). Please try again.";
-        }
+        panel.appendChild(errorElement);
     }
 
     function collectLocalState() {
         const state = {};
+
         STORAGE_KEYS.forEach(function (key) {
             const value = localStorage.getItem(key);
+
             if (value !== null) {
                 state[key] = value;
             }
         });
+
         return state;
     }
 
     function applyCloudState(state) {
         applyingCloudState = true;
-        STORAGE_KEYS.forEach(function (key) {
-            if (Object.prototype.hasOwnProperty.call(state, key)) {
-                localStorage.setItem(key, state[key]);
-            }
-        });
-        applyingCloudState = false;
+
+        try {
+            STORAGE_KEYS.forEach(function (key) {
+                if (
+                    Object.prototype.hasOwnProperty.call(state, key)
+                ) {
+                    localStorage.setItem(key, state[key]);
+                }
+            });
+        } finally {
+            applyingCloudState = false;
+        }
     }
 
     async function syncCloudToUser(user) {
-        const docRef = db.collection("users").doc(user.uid).collection("evolia").doc("state");
+        const docRef = db
+            .collection("users")
+            .doc(user.uid)
+            .collection("evolia")
+            .doc("state");
+
         const snapshot = await docRef.get();
 
         if (!snapshot.exists) {
@@ -237,15 +259,18 @@
                 ...collectLocalState(),
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             });
+
             return;
         }
 
         const appliedKey = "evoliaCloudApplied:" + user.uid;
+
         if (sessionStorage.getItem(appliedKey) !== "true") {
             applyCloudState(snapshot.data());
+
             sessionStorage.setItem(appliedKey, "true");
+
             window.location.reload();
-            return;
         }
     }
 
@@ -261,31 +286,33 @@
         await docRef.set({
             ...collectLocalState(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
+        }, {
+            merge: true
+        });
     }
 
-    auth.getRedirectResult().catch(function (error) {
-        showAuthError(error);
-    });
+    auth.getRedirectResult().catch(showError);
 
     auth.onAuthStateChanged(async function (user) {
         currentUser = user;
 
         if (!user) {
-            setAuthPanelSignedOut();
+            setSignedOut();
+
             if (syncTimer) {
                 window.clearInterval(syncTimer);
                 syncTimer = null;
             }
+
             return;
         }
 
-        setAuthPanelSignedIn(user);
+        setSignedIn(user);
 
         try {
             await syncCloudToUser(user);
         } catch (error) {
-            console.error("Could not load Evolia cloud data:", error);
+            console.error("Could not load cloud data:", error);
         }
 
         if (syncTimer) {
@@ -294,14 +321,15 @@
 
         syncTimer = window.setInterval(function () {
             syncLocalToCloud().catch(function (error) {
-                console.error("Could not sync Evolia cloud data:", error);
+                console.error("Cloud sync failed:", error);
             });
         }, 3000);
     });
 
     window.addEventListener("beforeunload", function () {
-        if (!currentUser) return;
-        syncLocalToCloud().catch(function () {});
+        if (currentUser) {
+            syncLocalToCloud().catch(function () {});
+        }
     });
 
     addStyles();
