@@ -1,0 +1,426 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evolia</title>
+    <link rel="stylesheet" href="notifications.css">
+
+    <style>
+        body {
+            background-color: #121018;
+            color: #E7DDF5;
+            font-family: Arial, sans-serif;
+            margin: 0;
+        }
+
+        .app-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 240px;
+            background-color: #211B2B;
+            padding: 25px;
+            box-sizing: border-box;
+        }
+
+        .sidebar h1 {
+            color: #B99AE8;
+            font-size: 28px;
+        }
+
+        .sidebar p {
+            color: #BDB4C9;
+            font-size: 12px;
+        }
+
+        .sidebar nav {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 40px;
+        }
+
+        .sidebar a {
+            color: #E7DDF5;
+            text-decoration: none;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .sidebar a:hover {
+            background-color: #493568;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 40px;
+        }
+
+        .main-content h1 {
+            color: #B99AE8;
+            font-size: 32px;
+        }
+
+        .main-content h2 {
+            color: #9670CC;
+            margin-top: 35px;
+        }
+
+        .cards-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .card {
+            background-color: #211B2B;
+            padding: 25px;
+            border-radius: 15px;
+            width: 220px;
+            box-sizing: border-box;
+        }
+
+        .card h3 {
+            color: #B99AE8;
+        }
+
+        .card p {
+            color: #E7DDF5;
+            font-size: 25px;
+            font-weight: bold;
+        }
+
+        /* نموذج إضافة المهام والأهداف */
+        .task-input,
+        .goal-input {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .task-input input,
+        .task-input select,
+        .goal-input input {
+            padding: 12px;
+            background-color: #211B2B;
+            border: 1px solid #493568;
+            border-radius: 8px;
+            color: #E7DDF5;
+            outline: none;
+        }
+
+        .task-input input {
+            width: 200px;
+        }
+
+        .task-input button,
+        .goal-input button {
+            padding: 12px 20px;
+            background-color: #493568;
+            color: #E7DDF5;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .task-input button:hover,
+        .goal-input button:hover {
+            background-color: #9670CC;
+        }
+
+        /* خانات التاريخ الإنجليزية */
+        .date-inputs {
+            display: flex;
+            direction: ltr;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .date-inputs div {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .date-inputs label {
+            color: #BDB4C9;
+            font-size: 12px;
+            direction: ltr;
+            text-align: left;
+        }
+
+        .date-inputs input {
+            width: 85px;
+            box-sizing: border-box;
+            direction: ltr;
+            text-align: center;
+            font-family: Arial, sans-serif;
+        }
+
+        /* قائمة المهام والأهداف */
+        #taskList,
+        #goalList {
+            padding: 0;
+            list-style: none;
+            max-width: 750px;
+        }
+
+        #taskList li,
+        #goalList li {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #211B2B;
+            border-radius: 8px;
+        }
+
+        #taskList li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        #taskList li button,
+        #goalList li button {
+            padding: 7px 12px;
+            background-color: #493568;
+            color: #E7DDF5;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .completed .task-name {
+            text-decoration: line-through;
+            color: #BDB4C9;
+            opacity: 0.6;
+        }
+
+        .category-label {
+            padding: 5px 10px;
+            background-color: #493568;
+            color: #E7DDF5;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+
+        /* بطاقات الأهداف */
+        .goal-card {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .goal-heading {
+            display: flex;
+            flex-direction: row-reverse;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .goal-title {
+            color: #B99AE8;
+            font-size: 19px;
+            font-weight: bold;
+        }
+
+        .goal-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 19px;
+            height: 19px;
+            border: 2px solid #493568;
+            border-radius: 5px;
+            background-color: rgba(150, 112, 204, 0.18);
+            cursor: pointer;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .goal-checkbox:checked {
+            background-color: #9670CC;
+            border-color: #493568;
+        }
+
+        .goal-checkbox:checked::after {
+            content: "✓";
+            color: #FFFFFF;
+            font-size: 14px;
+            font-weight: bold;
+            position: absolute;
+            left: 2px;
+            top: -1px;
+        }
+
+        .goal-title.completed {
+            text-decoration: line-through;
+            opacity: 0.6;
+        }
+
+        .goal-deadline {
+            color: #BDB4C9;
+            font-size: 13px;
+        }
+
+        .countdown {
+            color: #B99AE8;
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        .goal-card button {
+            align-self: flex-start;
+        }
+
+        /* ترتيب مناسب للشاشات الصغيرة */
+        @media (max-width: 700px) {
+            .app-layout {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+            }
+
+            .main-content {
+                padding: 20px;
+            }
+
+            .date-inputs input {
+                width: 75px;
+            }
+        }
+
+        .progress-card {
+            background-color: #211B2B;
+            padding: 25px;
+            border-radius: 15px;
+            max-width: 700px;
+            margin-top: 25px;
+        }
+
+        .progress-card h2 {
+            margin-top: 0;
+        }
+
+        #goalProgressPercentage {
+            color: #B99AE8;
+            font-size: 36px;
+            font-weight: bold;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background-color: #493568;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        #goalProgressFill {
+            width: 0%;
+            height: 100%;
+            background-color: #B99AE8;
+            border-radius: 20px;
+            transition: width 0.3s ease;
+        }
+
+        #goalProgressCount {
+            color: #BDB4C9;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app-layout">
+
+        <aside class="sidebar">
+            <h1>Evolia</h1>
+            <p>Small steps. Real progress.</p>
+
+           <nav>
+    <a href="index.html" class="active">My Tasks</a>
+    <a href="goals.html">My Goals</a>
+    <a href="history.html">History</a>
+    <a href="settings.html">Settings</a>
+</nav>
+        </aside>
+
+        <main class="main-content">
+
+            <h1>Welcome to Evolia</h1>
+
+            <h2>Today's Overview</h2>
+
+            <div class="cards-container">
+
+            
+
+                <div class="card">
+                    <h3>Completed Tasks</h3>
+                    <p id="completedCount">0 / 0</p>
+                </div>
+
+                <div class="card">
+                    <h3>Current Streak</h3>
+                    <p>0 Days</p>
+                </div>
+
+            </div>
+
+            <!-- المهام اليومية -->
+            <section id="tasks">
+
+                <h2>Today's Tasks</h2>
+
+                <p>Your daily journey starts here.</p>
+
+                <div class="task-input">
+
+                    <input
+                        type="text"
+                        id="taskInput"
+                        placeholder="Write a new task..."
+                    >
+
+                    <select id="taskCategory">
+                        <option value="Study">Study</option>
+                        <option value="Worship">Worship</option>
+                        <option value="Health">Health</option>
+                        <option value="Projects">Projects</option>
+                        <option value="Reading">Reading</option>
+                        <option value="Habits">Habits</option>
+                    </select>
+
+                    <button id="addTaskButton">Add Task</button>
+
+                </div>
+
+                <ul id="taskList"></ul>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <script src="notifications.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="firebase-auth.js"></script>
+    <script src="app.js"></script>
+
+</body>
+</html>
+```

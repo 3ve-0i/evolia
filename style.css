@@ -1,0 +1,130 @@
+
+/* إعدادات الصفحة الرئيسية */
+body {
+    background-color: #121018;
+    color: #E7DDF5;
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 40px;
+}
+
+/* العنوان الرئيسي */
+h1 {
+    color: #B99AE8;
+    font-size: 36px;
+}
+
+/* عناوين الأقسام */
+h2 {
+    color: #9670CC;
+    font-size: 26px;
+    margin-top: 32px;
+}
+
+/* الفقرات */
+p {
+    color: #BDB4C9;
+    font-size: 16px;
+    line-height: 1.7;
+}
+
+/* بطاقة التقدم اليومي */
+.card {
+    background-color: #211B2B;
+    padding: 25px;
+    margin-top: 20px;
+    border-radius: 15px;
+    width: 250px;
+}
+
+/* عنوان البطاقة */
+.card h3 {
+    color: #B99AE8;
+    font-size: 20px;
+}
+
+/* النص داخل البطاقة */
+.card p {
+    color: #E7DDF5;
+    font-size: 16px;
+}
+
+/* ترتيب البطاقات */
+.cards-container {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+/* شكل البطاقات */
+.card {
+    background-color: #211B2B;
+    padding: 25px;
+    border-radius: 15px;
+    width: 220px;
+}
+
+/* عناوين البطاقات */
+.card h3 {
+    color: #B99AE8;
+}
+
+/* أرقام البطاقات */
+.card p {
+    color: #E7DDF5;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+/* تقسيم الموقع إلى قسمين */
+.app-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* القائمة الجانبية */
+.sidebar {
+    width: 240px;
+    background-color: #211B2B;
+    padding: 25px;
+    box-sizing: border-box;
+}
+
+/* اسم Evolia */
+.sidebar h1 {
+    color: #B99AE8;
+    font-size: 28px;
+}
+
+/* العبارة التعريفية */
+.sidebar p {
+    color: #BDB4C9;
+    font-size: 12px;
+}
+
+/* روابط القائمة */
+.sidebar nav {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: 40px;
+}
+
+/* شكل الروابط */
+.sidebar a {
+    color: #E7DDF5;
+    text-decoration: none;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+/* عند تمرير المؤشر على الرابط */
+.sidebar a:hover {
+    background-color: #493568;
+}
+
+/* المحتوى الرئيسي */
+.main-content {
+    flex: 1;
+    padding: 40px;
+}

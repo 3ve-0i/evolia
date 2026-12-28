@@ -1,0 +1,513 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Goals | Evolia</title>
+    <link rel="stylesheet" href="notifications.css">
+
+    <style>
+        body {
+            background-color: #121018;
+            color: #E7DDF5;
+            font-family: Arial, sans-serif;
+            margin: 0;
+        }
+
+        .app-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 240px;
+            flex-shrink: 0;
+            background-color: #211B2B;
+            padding: 25px;
+            box-sizing: border-box;
+        }
+
+        .sidebar h1 {
+            color: #B99AE8;
+            font-size: 28px;
+        }
+
+        .sidebar p {
+            color: #BDB4C9;
+            font-size: 12px;
+        }
+
+        .sidebar nav {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 40px;
+        }
+
+        .sidebar a {
+            color: #E7DDF5;
+            text-decoration: none;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .sidebar a:hover,
+        .sidebar a.active {
+            background-color: #493568;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            min-width: 0;
+        }
+
+        .main-content h1 {
+            color: #B99AE8;
+            font-size: 32px;
+        }
+
+        .main-content h2 {
+            color: #9670CC;
+            margin-top: 35px;
+        }
+
+        .note-input,
+        .goal-input {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .note-input input,
+        .goal-input > input {
+            padding: 12px;
+            background-color: #211B2B;
+            border: 1px solid #493568;
+            border-radius: 8px;
+            color: #E7DDF5;
+            outline: none;
+            width: 220px;
+        }
+
+        .date-inputs {
+            display: flex;
+            direction: ltr;
+            gap: 10px;
+        }
+
+        .date-inputs div {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .date-inputs label {
+            color: #BDB4C9;
+            font-size: 12px;
+            text-align: left;
+        }
+
+        .date-inputs input {
+            width: 85px;
+            padding: 12px;
+            box-sizing: border-box;
+            background-color: #211B2B;
+            border: 1px solid #493568;
+            border-radius: 8px;
+            color: #E7DDF5;
+            direction: ltr;
+            text-align: center;
+        }
+
+        .note-input button,
+        .goal-input button {
+            padding: 12px 20px;
+            background-color: #493568;
+            color: #E7DDF5;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .note-input button:hover,
+        .goal-input button:hover {
+            background-color: #9670CC;
+        }
+
+        /* ترتيب قائمة الأهداف ومربع النسبة */
+        .goals-layout {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        .goals-list-section {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .goals-list-section h2 {
+            margin-top: 0;
+        }
+
+        #goalList {
+            padding: 0;
+            list-style: none;
+            max-width: 750px;
+        }
+
+        .goal-category-section {
+            margin-top: 22px;
+        }
+
+        .goal-note-card {
+            margin-top: 22px;
+            padding: 22px;
+            background-color: #211B2B;
+            border: 1px solid #493568;
+            border-radius: 12px;
+        }
+
+        .goal-note-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            cursor: pointer;
+        }
+
+        .goal-note-header h3 {
+            margin: 0;
+            color: #B99AE8;
+            font-size: 21px;
+        }
+
+        .goal-note-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 0;
+            cursor: pointer;
+            color: #B99AE8;
+            background: none;
+            border: none;
+            padding: 0;
+            font: inherit;
+            text-align: left;
+        }
+
+        .goal-note-toggle::before {
+            content: "›";
+            font-size: 25px;
+            line-height: 1;
+            transition: transform 0.2s ease;
+        }
+
+        .goal-note-card.open .goal-note-toggle::before {
+            transform: rotate(90deg);
+        }
+
+        .goal-note-body {
+            display: none;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid #493568;
+        }
+
+        .goal-note-card.open .goal-note-body {
+            display: block;
+        }
+
+        .delete-note-button {
+            padding: 7px 12px;
+            background: transparent;
+            color: #D88A9A;
+            border: 1px solid #493568;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .goal-category-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #493568;
+        }
+
+        .goal-category-heading h3 {
+            margin: 0;
+            color: #B99AE8;
+            font-size: 20px;
+        }
+
+        .goal-category-count {
+            color: #BDB4C9;
+            font-size: 12px;
+        }
+
+        .goal-category-list {
+            padding: 0;
+            list-style: none;
+        }
+
+        .goal-category-list li {
+            margin-top: 15px;
+            padding: 20px;
+            background-color: #211B2B;
+            border-radius: 12px;
+        }
+
+        .goal-date-fields {
+            display: none;
+        }
+
+        .goal-date-fields.visible {
+            display: flex;
+        }
+
+        .empty-category {
+            color: #BDB4C9;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        .goal-card {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* عنوان الهدف ومربع الاختيار */
+        .goal-heading {
+            display: flex;
+            flex-direction: row-reverse;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .goal-title {
+            color: #B99AE8;
+            font-size: 19px;
+            font-weight: bold;
+        }
+
+        /* مربع بنفسجي شفاف بحواف داكنة */
+        .goal-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 19px;
+            height: 19px;
+            min-width: 19px;
+            border: 2px solid #493568;
+            border-radius: 5px;
+            background-color: rgba(150, 112, 204, 0.18);
+            cursor: pointer;
+            position: relative;
+            margin: 0;
+            flex-shrink: 0;
+        }
+
+        /* شكل المربع عند تحديده */
+        .goal-checkbox:checked {
+            background-color: #9670CC;
+            border-color: #493568;
+        }
+
+        /* علامة الصح */
+        .goal-checkbox:checked::after {
+            content: "✓";
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+            position: absolute;
+            left: 2px;
+            top: -1px;
+        }
+
+        /* شطب اسم الهدف عند إكماله */
+        .goal-title.completed {
+            text-decoration: line-through;
+            opacity: 0.6;
+        }
+
+        .goal-deadline {
+            color: #BDB4C9;
+            font-size: 13px;
+        }
+
+        .countdown {
+            color: #B99AE8;
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        .goal-card button {
+            align-self: flex-start;
+            padding: 7px 12px;
+            background-color: #493568;
+            color: #E7DDF5;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        /* مربع Goals Progress */
+        .progress-card {
+            width: 260px;
+            flex-shrink: 0;
+            padding: 22px;
+            box-sizing: border-box;
+            background-color: #211B2B;
+            border: 1px solid #493568;
+            border-radius: 12px;
+        }
+
+        .progress-card h2 {
+            margin-top: 0;
+            font-size: 19px;
+        }
+
+        #goalProgressPercentage {
+            color: #B99AE8;
+            font-size: 38px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background-color: #493568;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        #goalProgressFill {
+            width: 0%;
+            height: 100%;
+            background-color: #B99AE8;
+            border-radius: 20px;
+            transition: width 0.3s ease;
+        }
+
+        #goalProgressCount {
+            color: #BDB4C9;
+            font-size: 12px;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 850px) {
+            .goals-layout {
+                flex-direction: column;
+            }
+
+            .progress-card {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 700px) {
+            .app-layout {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+            }
+
+            .main-content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app-layout">
+
+        <aside class="sidebar">
+            <h1>Evolia</h1>
+            <p>Small steps. Real progress.</p>
+
+            <nav>
+                <a href="index.html">My Tasks</a>
+                <a href="goals.html" class="active">My Goals</a>
+                <a href="settings.html">Settings</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+
+            <h1>My Goals</h1>
+
+            <p>
+                Every big achievement starts with a small step.
+                Set your goals and track your progress.
+            </p>
+
+            <h2>Create a Goal Note</h2>
+
+            <div class="note-input">
+                <input
+                    type="text"
+                    id="noteTitleInput"
+                    placeholder="Write a note title..."
+                >
+                <button id="addNoteButton">Create Note</button>
+            </div>
+
+            <!-- قائمة الأهداف ومربع النسبة -->
+            <div class="goals-layout">
+
+                <div class="goals-list-section">
+
+                    <h2>My Goals List</h2>
+
+                    <ul id="goalList"></ul>
+
+                </div>
+
+                <div class="progress-card">
+
+                    <h2>Goals Progress</h2>
+
+                    <p id="goalProgressPercentage">0%</p>
+
+                    <div class="progress-bar">
+                        <div id="goalProgressFill"></div>
+                    </div>
+
+                    <p id="goalProgressCount">
+                        0 / 0 Goals Completed
+                    </p>
+
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <script src="notifications.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="firebase-auth.js"></script>
+    <script src="goals.js"></script>
+
+</body>
+</html>
+```
