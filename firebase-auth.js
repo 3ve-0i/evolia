@@ -38,12 +38,10 @@
     let isFirstSnapshot = true;
     let syncInProgress = false;
 
-    // Get authentication panel
     function getPanel() {
         return document.getElementById("evoliaAuthPanel");
     }
 
-    // Add styles
     function addStyles() {
         const style = document.createElement("style");
 
@@ -115,14 +113,12 @@
         document.head.appendChild(style);
     }
 
-    // Escape HTML
     function escapeHtml(value) {
         const element = document.createElement("div");
         element.textContent = value || "";
         return element.innerHTML;
     }
 
-    // Show errors
     function showError(error) {
         console.error("Firebase Error:", error);
 
@@ -170,7 +166,6 @@
         errorElement.textContent = message;
     }
 
-    // Signed-out interface
     function setSignedOut() {
         const panel = getPanel();
         if (!panel) return;
@@ -194,7 +189,6 @@
             .addEventListener("click", signInWithGoogle);
     }
 
-    // Signed-in interface
     function setSignedIn(user) {
         const panel = getPanel();
         if (!panel) return;
@@ -244,7 +238,6 @@
             });
     }
 
-    // Google sign-in
     async function signInWithGoogle() {
         const button = document.getElementById("googleSignIn");
 
@@ -271,7 +264,6 @@
         }
     }
 
-    // Collect local data
     function collectLocalState() {
         const state = {};
 
@@ -286,14 +278,12 @@
         return state;
     }
 
-    // Compare two states
     function statesAreEqual(a, b) {
         return STORAGE_KEYS.every(function (key) {
             return (a[key] ?? null) === (b[key] ?? null);
         });
     }
 
-    // Apply cloud data locally
     function applyCloudState(state) {
         applyingCloudState = true;
 
@@ -314,7 +304,6 @@
         }
     }
 
-    // Get user document
     function getUserDocument(user) {
         return db
             .collection("users")
@@ -323,7 +312,6 @@
             .doc("state");
     }
 
-    // Upload only changed local data
     async function syncLocalToCloud() {
         if (
             !currentUser ||
@@ -375,7 +363,6 @@
         }
     }
 
-    // Listen for real-time cloud changes
     function startRealtimeSync(user) {
         if (unsubscribeCloud) {
             unsubscribeCloud();
@@ -429,21 +416,11 @@
                     isFirstSnapshot = false;
 
                     const localState = collectLocalState();
-                    const hadDifferentData = !statesAreEqual(
-                        localState,
-                        remoteState
-                    );
 
                     applyCloudState(remoteState);
                     lastCloudState = remoteState;
 
-                    if (hadDifferentData) {
-                        console.log("Evolia: Cloud data loaded.");
-
-                        // Refresh the page so existing app scripts
-                        // display the downloaded data.
-                        window.location.reload();
-                    }
+                    console.log("Evolia: Cloud data loaded.");
 
                     return;
                 }
@@ -457,7 +434,6 @@
                 const mergedState = { ...localState };
                 let remoteChangesFound = false;
 
-                // Merge changes key by key.
                 STORAGE_KEYS.forEach(function (key) {
                     const oldCloudValue = lastCloudState[key] ?? null;
                     const newCloudValue = remoteState[key] ?? null;
@@ -466,8 +442,6 @@
                     if (newCloudValue !== oldCloudValue) {
                         remoteChangesFound = true;
 
-                        // Accept remote changes if this device
-                        // has not changed that key locally.
                         if (localValue === oldCloudValue) {
                             mergedState[key] = newCloudValue;
                         }
@@ -486,14 +460,9 @@
                         applyCloudState(mergedState);
 
                         console.log("Evolia: New cloud changes received.");
-
-                        // Refresh app UI to display remote changes.
-                        window.location.reload();
-                        return;
                     }
                 }
 
-                // Upload local changes that were not overwritten.
                 syncLocalToCloud().catch(function (error) {
                     console.error("Evolia sync error:", error);
                 });
@@ -505,7 +474,6 @@
         );
     }
 
-    // Authentication state
     auth.onAuthStateChanged(function (user) {
         currentUser = user;
 
@@ -531,8 +499,6 @@
 
         startRealtimeSync(user);
 
-        // Check local changes frequently.
-        // Cloud-to-device changes are received through onSnapshot.
         syncTimer = setInterval(function () {
             syncLocalToCloud().catch(function (error) {
                 console.error("Evolia sync error:", error);
@@ -540,7 +506,6 @@
         }, 700);
     });
 
-    // Initialize
     addStyles();
 
 })();
