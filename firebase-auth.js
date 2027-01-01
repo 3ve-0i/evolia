@@ -32,7 +32,11 @@
 
     let currentUser = null;
     let syncTimer = null;
+    let unsubscribeCloud = null;
     let applyingCloudState = false;
+    let lastCloudState = null;
+    let isFirstSnapshot = true;
+    let syncInProgress = false;
 
     // Get authentication panel
     function getPanel() {
@@ -118,7 +122,7 @@
         return element.innerHTML;
     }
 
-    // Display errors
+    // Show errors
     function showError(error) {
         console.error("Firebase Error:", error);
 
@@ -149,8 +153,8 @@
                     message = "Please check your internet connection.";
                     break;
 
-                case "auth/account-exists-with-different-credential":
-                    message = "An account already exists with a different sign-in method.";
+                case "permission-denied":
+                    message = "Firestore access was denied. Check your database rules.";
                     break;
             }
         }
@@ -240,7 +244,7 @@
             });
     }
 
-    // Google sign-in using popup
+    // Google sign-in
     async function signInWithGoogle() {
         const button = document.getElementById("googleSignIn");
 
@@ -256,13 +260,7 @@
         });
 
         try {
-            const result = await auth.signInWithPopup(provider);
-
-            console.log("Google sign-in successful:", result.user);
-
-            currentUser = result.user;
-            setSignedIn(result.user);
-
+            await auth.signInWithPopup(provider);
         } catch (error) {
             showError(error);
 
@@ -273,7 +271,7 @@
         }
     }
 
-    // Read local data
+    // Collect local data
     function collectLocalState() {
         const state = {};
 
@@ -288,7 +286,14 @@
         return state;
     }
 
-    // Apply cloud data to local storage
+    // Compare two states
+    function statesAreEqual(a, b) {
+        return STORAGE_KEYS.every(function (key) {
+            return (a[key] ?? null) === (b[key] ?? null);
+        });
+    }
+
+    // Apply cloud data locally
     function applyCloudState(state) {
         applyingCloudState = true;
 
@@ -297,7 +302,11 @@
                 if (
                     Object.prototype.hasOwnProperty.call(state, key)
                 ) {
-                    localStorage.setItem(key, state[key]);
+                    if (state[key] === null) {
+                        localStorage.removeItem(key);
+                    } else {
+                        localStorage.setItem(key, state[key]);
+                    }
                 }
             });
         } finally {
@@ -305,86 +314,230 @@
         }
     }
 
-    // Load data from Firestore
-    async function syncCloudToUser(user) {
-        const docRef = db
+    // Get user document
+    function getUserDocument(user) {
+        return db
             .collection("users")
             .doc(user.uid)
             .collection("evolia")
             .doc("state");
+    }
 
-        const snapshot = await docRef.get();
-
-        if (!snapshot.exists) {
-            await docRef.set({
-                ...collectLocalState(),
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
-
+    // Upload only changed local data
+    async function syncLocalToCloud() {
+        if (
+            !currentUser ||
+            !lastCloudState ||
+            applyingCloudState ||
+            syncInProgress
+        ) {
             return;
         }
 
-        const appliedKey = "evoliaCloudApplied:" + user.uid;
+        const localState = collectLocalState();
+        const changedData = {};
 
-        if (sessionStorage.getItem(appliedKey) !== "true") {
-            applyCloudState(snapshot.data());
+        STORAGE_KEYS.forEach(function (key) {
+            if (
+                (localState[key] ?? null) !==
+                (lastCloudState[key] ?? null)
+            ) {
+                changedData[key] = localState[key] ?? null;
+            }
+        });
 
-            sessionStorage.setItem(appliedKey, "true");
+        if (Object.keys(changedData).length === 0) {
+            return;
+        }
 
-            window.location.reload();
+        syncInProgress = true;
+
+        try {
+            const newState = {
+                ...lastCloudState,
+                ...changedData
+            };
+
+            await getUserDocument(currentUser).set({
+                ...changedData,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, {
+                merge: true
+            });
+
+            lastCloudState = newState;
+
+            console.log("Evolia: Local changes synced to cloud.");
+        } catch (error) {
+            console.error("Evolia cloud upload failed:", error);
+        } finally {
+            syncInProgress = false;
         }
     }
 
-    // Upload local data to Firestore
-    async function syncLocalToCloud() {
-        if (!currentUser || applyingCloudState) return;
+    // Listen for real-time cloud changes
+    function startRealtimeSync(user) {
+        if (unsubscribeCloud) {
+            unsubscribeCloud();
+            unsubscribeCloud = null;
+        }
 
-        const docRef = db
-            .collection("users")
-            .doc(currentUser.uid)
-            .collection("evolia")
-            .doc("state");
+        lastCloudState = null;
+        isFirstSnapshot = true;
 
-        await docRef.set({
-            ...collectLocalState(),
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, {
-            merge: true
-        });
+        const docRef = getUserDocument(user);
+
+        unsubscribeCloud = docRef.onSnapshot(
+            async function (snapshot) {
+                if (!currentUser || currentUser.uid !== user.uid) {
+                    return;
+                }
+
+                if (!snapshot.exists) {
+                    if (isFirstSnapshot) {
+                        isFirstSnapshot = false;
+
+                        try {
+                            const localState = collectLocalState();
+
+                            await docRef.set({
+                                ...localState,
+                                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                            });
+
+                            lastCloudState = localState;
+                        } catch (error) {
+                            console.error("Initial cloud save failed:", error);
+                        }
+                    }
+
+                    return;
+                }
+
+                const data = snapshot.data() || {};
+                const remoteState = {};
+
+                STORAGE_KEYS.forEach(function (key) {
+                    remoteState[key] =
+                        Object.prototype.hasOwnProperty.call(data, key)
+                            ? data[key]
+                            : null;
+                });
+
+                // First cloud load
+                if (isFirstSnapshot) {
+                    isFirstSnapshot = false;
+
+                    const localState = collectLocalState();
+                    const hadDifferentData = !statesAreEqual(
+                        localState,
+                        remoteState
+                    );
+
+                    applyCloudState(remoteState);
+                    lastCloudState = remoteState;
+
+                    if (hadDifferentData) {
+                        console.log("Evolia: Cloud data loaded.");
+
+                        // Refresh the page so existing app scripts
+                        // display the downloaded data.
+                        window.location.reload();
+                    }
+
+                    return;
+                }
+
+                if (!lastCloudState) {
+                    lastCloudState = remoteState;
+                    return;
+                }
+
+                const localState = collectLocalState();
+                const mergedState = { ...localState };
+                let remoteChangesFound = false;
+
+                // Merge changes key by key.
+                STORAGE_KEYS.forEach(function (key) {
+                    const oldCloudValue = lastCloudState[key] ?? null;
+                    const newCloudValue = remoteState[key] ?? null;
+                    const localValue = localState[key] ?? null;
+
+                    if (newCloudValue !== oldCloudValue) {
+                        remoteChangesFound = true;
+
+                        // Accept remote changes if this device
+                        // has not changed that key locally.
+                        if (localValue === oldCloudValue) {
+                            mergedState[key] = newCloudValue;
+                        }
+                    }
+                });
+
+                lastCloudState = remoteState;
+
+                if (remoteChangesFound) {
+                    const mergedDiffersFromLocal = !statesAreEqual(
+                        localState,
+                        mergedState
+                    );
+
+                    if (mergedDiffersFromLocal) {
+                        applyCloudState(mergedState);
+
+                        console.log("Evolia: New cloud changes received.");
+
+                        // Refresh app UI to display remote changes.
+                        window.location.reload();
+                        return;
+                    }
+                }
+
+                // Upload local changes that were not overwritten.
+                syncLocalToCloud().catch(function (error) {
+                    console.error("Evolia sync error:", error);
+                });
+            },
+            function (error) {
+                console.error("Evolia real-time listener error:", error);
+                showError(error);
+            }
+        );
     }
 
-    // Listen for authentication changes
-    auth.onAuthStateChanged(async function (user) {
+    // Authentication state
+    auth.onAuthStateChanged(function (user) {
         currentUser = user;
+
+        if (syncTimer) {
+            clearInterval(syncTimer);
+            syncTimer = null;
+        }
+
+        if (unsubscribeCloud) {
+            unsubscribeCloud();
+            unsubscribeCloud = null;
+        }
+
+        lastCloudState = null;
+        isFirstSnapshot = true;
 
         if (!user) {
             setSignedOut();
-
-            if (syncTimer) {
-                clearInterval(syncTimer);
-                syncTimer = null;
-            }
-
             return;
         }
 
         setSignedIn(user);
 
-        try {
-            await syncCloudToUser(user);
-        } catch (error) {
-            console.error("Cloud loading error:", error);
-        }
+        startRealtimeSync(user);
 
-        if (syncTimer) {
-            clearInterval(syncTimer);
-        }
-
+        // Check local changes frequently.
+        // Cloud-to-device changes are received through onSnapshot.
         syncTimer = setInterval(function () {
             syncLocalToCloud().catch(function (error) {
-                console.error("Cloud sync error:", error);
+                console.error("Evolia sync error:", error);
             });
-        }, 3000);
+        }, 700);
     });
 
     // Initialize
