@@ -45,6 +45,10 @@ function isValidDate(year, month, day) {
 }
 
 function getCountdown(deadline) {
+    if (!deadline) {
+        return "";
+    }
+
     const parts = deadline.split("-").map(Number);
     const deadlineDate = new Date(
         parts[0],
@@ -92,11 +96,12 @@ function createGoalInput(noteId) {
 
     const dateInputs = document.createElement("div");
     dateInputs.className = "date-inputs goal-date-fields";
+    dateInputs.setAttribute("aria-label", "Optional deadline");
 
     const fields = [
-        { label: "Year", placeholder: "YYYY", min: "2026", max: "2100", className: "goal-year" },
-        { label: "Month", placeholder: "MM", min: "1", max: "12", className: "goal-month" },
-        { label: "Day", placeholder: "DD", min: "1", max: "31", className: "goal-day" }
+        { label: "Year (optional)", placeholder: "YYYY", min: "2026", max: "2100", className: "goal-year" },
+        { label: "Month (optional)", placeholder: "MM", min: "1", max: "12", className: "goal-month" },
+        { label: "Day (optional)", placeholder: "DD", min: "1", max: "31", className: "goal-day" }
     ];
 
     const dateFieldElements = {};
@@ -140,23 +145,32 @@ function createGoalInput(noteId) {
         const year = dateFieldElements[0].value;
         const month = dateFieldElements[1].value;
         const day = dateFieldElements[2].value;
+        const dateValues = [year, month, day];
+        const filledDateFields = dateValues.filter(value => value !== "").length;
 
         if (text === "") {
             showNotification("Please write your goal first!");
             return;
         }
 
-        if (!isValidDate(year, month, day)) {
-            showNotification("Please enter a valid date!");
+        if (filledDateFields > 0 && filledDateFields < 3) {
+            showNotification("Please complete all date fields or leave them empty!");
             return;
         }
+
+        if (filledDateFields === 3 && !isValidDate(year, month, day)) {
+            showNotification("Please enter a valid date or leave the date fields empty!");
+            return;
+        }
+
+        const deadline = filledDateFields === 3
+            ? year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0")
+            : null;
 
         goals.push({
             id: Date.now(),
             text: text,
-            deadline: year + "-" +
-                month.padStart(2, "0") + "-" +
-                day.padStart(2, "0"),
+            deadline: deadline,
             noteId: noteId,
             completed: false
         });
@@ -260,15 +274,6 @@ function displayGoals() {
             goalHeading.appendChild(checkbox);
             goalHeading.appendChild(goalTitle);
 
-            const date = document.createElement("div");
-            date.className = "goal-deadline";
-            date.textContent = "Deadline: " + goal.deadline;
-
-            const countdown = document.createElement("div");
-            countdown.className = "countdown";
-            countdown.dataset.deadline = goal.deadline;
-            countdown.textContent = getCountdown(goal.deadline);
-
             const deleteButton = document.createElement("button");
             deleteButton.textContent = "Delete";
             deleteButton.addEventListener("click", function() {
@@ -278,8 +283,19 @@ function displayGoals() {
             });
 
             goalCard.appendChild(goalHeading);
-            goalCard.appendChild(date);
-            goalCard.appendChild(countdown);
+            if (goal.deadline) {
+                const date = document.createElement("div");
+                date.className = "goal-deadline";
+                date.textContent = "Deadline: " + goal.deadline;
+
+                const countdown = document.createElement("div");
+                countdown.className = "countdown";
+                countdown.dataset.deadline = goal.deadline;
+                countdown.textContent = getCountdown(goal.deadline);
+
+                goalCard.appendChild(date);
+                goalCard.appendChild(countdown);
+            }
             goalCard.appendChild(deleteButton);
             goalItem.appendChild(goalCard);
             noteGoals.appendChild(goalItem);
